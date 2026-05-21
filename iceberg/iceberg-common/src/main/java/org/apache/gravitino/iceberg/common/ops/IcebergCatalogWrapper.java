@@ -329,7 +329,11 @@ public class IcebergCatalogWrapper implements AutoCloseable {
   }
 
   public ListTablesResponse listView(Namespace namespace) {
-    return CatalogHandlers.listViews(getViewCatalog(), namespace);
+    Catalog loadedCatalog = getCatalog();
+    if (!(loadedCatalog instanceof ViewCatalog)) {
+      return ListTablesResponse.builder().build();
+    }
+    return CatalogHandlers.listViews((ViewCatalog) loadedCatalog, namespace);
   }
 
   public boolean supportsViewOperations() {

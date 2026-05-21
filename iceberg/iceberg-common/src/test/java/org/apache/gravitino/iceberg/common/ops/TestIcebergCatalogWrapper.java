@@ -31,10 +31,14 @@ import org.apache.gravitino.iceberg.common.IcebergConfig;
 import org.apache.gravitino.iceberg.common.cache.SupportsMetadataLocation;
 import org.apache.gravitino.iceberg.common.cache.TableMetadataCache;
 import org.apache.iceberg.TableMetadata;
+import org.apache.iceberg.catalog.Catalog;
+import org.apache.iceberg.catalog.Namespace;
 import org.apache.iceberg.catalog.TableIdentifier;
+import org.apache.iceberg.rest.responses.ListTablesResponse;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.Mockito;
 
 public class TestIcebergCatalogWrapper {
 
@@ -77,6 +81,23 @@ public class TestIcebergCatalogWrapper {
     Assertions.assertTrue(TrackingTableMetadataCache.CLOSED.get());
   }
 
+  @Test
+  public void testListViewShouldReturnEmptyResponseWhenCatalogDoesNotSupportViews() {
+    Catalog catalog = Mockito.mock(Catalog.class);
+    Mockito.when(catalog.name()).thenReturn("hive");
+    IcebergCatalogWrapper wrapper =
+        new IcebergCatalogWrapper(new IcebergConfig(memoryConfig())) {
+          @Override
+          public Catalog getCatalog() {
+            return catalog;
+          }
+        };
+
+    ListTablesResponse response = wrapper.listView(Namespace.of("schema"));
+
+    Assertions.assertTrue(response.identifiers().isEmpty());
+  }
+
   private static TableMetadataCache invokeGetMetadataCache(IcebergCatalogWrapper wrapper)
       throws Exception {
     Method method = IcebergCatalogWrapper.class.getDeclaredMethod("getMetadataCache");
@@ -103,6 +124,12 @@ public class TestIcebergCatalogWrapper {
     config.put(IcebergConstants.ICEBERG_JDBC_INITIALIZE, "true");
     config.put(
         IcebergConstants.TABLE_METADATA_CACHE_IMPL, TrackingTableMetadataCache.class.getName());
+    return config;
+  }
+
+  private static Map<String, String> memoryConfig() {
+    Map<String, String> config = new HashMap<>();
+    config.put(IcebergConstants.CATALOG_BACKEND, "memory");
     return config;
   }
 
